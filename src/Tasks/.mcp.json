@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "ai-platform": {
+      "type": "http",
+      "url": "https://192.168.0.208:8090/mcp",
+      "headers": {
+        "Authorization": "Bearer ${AI_PLATFORM_MCP_TOKEN}"
+      }
+    }
+  }
+}
