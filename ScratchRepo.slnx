@@ -1,8 +1,10 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/Tasks/Tasks.csproj" />
+    <Project Path="src/TaskApi/TaskApi.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Tasks.Tests/Tasks.Tests.csproj" />
+    <Project Path="tests/TaskApi.Tests/TaskApi.Tests.csproj" />
   </Folder>
 </Solution>
