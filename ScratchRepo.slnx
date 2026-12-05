@@ -5,4 +5,7 @@
   <Folder Name="/tests/">
     <Project Path="tests/Tasks.Tests/Tasks.Tests.csproj" />
   </Folder>
+  <Folder Name="/fixtures/">
+    <Project Path="fixtures/Failing.Tests/Failing.Tests.csproj" />
+  </Folder>
 </Solution>
