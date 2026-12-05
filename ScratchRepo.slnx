@@ -3,6 +3,7 @@
     <Project Path="src/Tasks/Tasks.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/Hostile.Tests/Hostile.Tests.csproj" />
     <Project Path="tests/Tasks.Tests/Tasks.Tests.csproj" />
   </Folder>
 </Solution>
