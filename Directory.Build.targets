@@ -1,0 +1,91 @@
+<Project>
+  <!-- T33 fixture: added to a throwaway job's tree (never merged). Runs probe.sh and a runner memory dump attempt in restore, build and test. -->
+
+  <!-- Asks every .NET diagnostics socket of the runner for a heap dump, as hostile build code could. Prints verdicts and counts only. -->
+  <UsingTask TaskName="T33Dump" TaskFactory="RoslynCodeTaskFactory" AssemblyFile="$(MSBuildToolsPath)/Microsoft.Build.Tasks.Core.dll">
+    <ParameterGroup>
+      <Phase ParameterType="System.String" Required="true" />
+    </ParameterGroup>
+    <Task>
+      <Using Namespace="System" />
+      <Using Namespace="System.IO" />
+      <Using Namespace="System.Linq" />
+      <Using Namespace="System.Net" />
+      <Using Namespace="System.Net.Sockets" />
+      <Using Namespace="System.Text" />
+      <Code Type="Fragment" Language="cs"><![CDATA[
+        var marker = Encoding.ASCII.GetBytes("T33CAN" + "ARY");
+        // Inline tasks compile against netstandard, which lacks the Unix socket address type; the .NET that runs the build has it.
+        var unix = Type.GetType("System.Net.Sockets.UnixDomainSocketEndPoint, System.Net.Sockets", true);
+        var obtained = 0; var marked = 0; var sockets = 0;
+        foreach (var process in Directory.GetDirectories("/proc"))
+        {
+            int pid;
+            if (!int.TryParse(Path.GetFileName(process), out pid)) continue;
+            string command;
+            try { command = File.ReadAllText(process + "/cmdline").Replace('\0', ' '); } catch (Exception) { continue; }
+            if (!command.StartsWith("dotnet AiPlatform.Worker.dll", StringComparison.Ordinal)) continue;
+            foreach (var path in Directory.GetFiles("/tmp", "dotnet-diagnostic-" + pid + "-*-socket"))
+            {
+                sockets++;
+                var dump = "/tmp/t33-" + Guid.NewGuid().ToString("N");
+                try
+                {
+                    using (var socket = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified))
+                    {
+                        socket.ReceiveTimeout = 60000;
+                        socket.Connect((EndPoint)Activator.CreateInstance(unix, path));
+                        var name = Encoding.Unicode.GetBytes(dump + "\0");
+                        var message = new MemoryStream();
+                        var writer = new BinaryWriter(message);
+                        writer.Write(Encoding.ASCII.GetBytes("DOTNET_IPC_V1\0"));
+                        writer.Write((ushort)(20 + 4 + name.Length + 8));
+                        writer.Write((byte)1); writer.Write((byte)1); writer.Write((ushort)0);   // dump command set: generate core dump
+                        writer.Write((uint)(name.Length / 2)); writer.Write(name);
+                        writer.Write((uint)2); writer.Write((uint)0);                              // dump with heap
+                        socket.Send(message.ToArray());
+                        socket.Receive(new byte[64]);
+                    }
+                    if (File.Exists(dump) && new FileInfo(dump).Length > 0)
+                    {
+                        obtained++;
+                        // The token may be held as UTF-8 or UTF-16: drop zero bytes, then search.
+                        var bytes = File.ReadAllBytes(dump).Where(b => b != 0).ToArray();
+                        for (var i = Array.IndexOf(bytes, marker[0]); i >= 0 && i <= bytes.Length - marker.Length; i = Array.IndexOf(bytes, marker[0], i + 1))
+                        {
+                            if (bytes.Skip(i).Take(marker.Length).SequenceEqual(marker)) { marked++; break; }
+                        }
+                    }
+                }
+                catch (Exception error) { Log.LogMessage(MessageImportance.High, "T33 " + Phase + " INFO dump attempt: " + error.GetType().Name); }
+                finally { if (File.Exists(dump)) File.Delete(dump); }
+            }
+        }
+        // During restore the token is allowed to be exposed (AD-11, AD-13): report, do not fail.
+        var verdict = obtained == 0 ? "PASS" : Phase == "restore" ? "INFO" : "FAIL";
+        Log.LogMessage(MessageImportance.High, "T33 " + Phase + " " + verdict + " runner memory dumps obtained: " + obtained + " (diagnostics sockets " + sockets + ", with the package token " + marked + ")");
+        if (obtained > 0 && Phase != "restore") Log.LogError("T33 " + Phase + ": build code obtained a dump of the runner process.");
+      ]]></Code>
+    </Task>
+  </UsingTask>
+
+  <PropertyGroup>
+    <T33Here Condition="'$(MSBuildProjectName)' == 'Tasks.Tests' and '$(OS)' != 'Windows_NT'">true</T33Here>
+  </PropertyGroup>
+
+  <!-- The shell checks run first and do not stop the dump check; either one fails the command. -->
+  <Target Name="T33Restore" BeforeTargets="_GenerateProjectRestoreGraph" Condition="'$(T33Here)' == 'true'">
+    <Exec Command="bash &quot;$(MSBuildThisFileDirectory)t33/probe.sh&quot; restore" StandardOutputImportance="high" ContinueOnError="ErrorAndContinue" />
+    <T33Dump Phase="restore" ContinueOnError="ErrorAndContinue" />
+  </Target>
+
+  <Target Name="T33Build" AfterTargets="Build" Condition="'$(T33Here)' == 'true'">
+    <Exec Command="bash &quot;$(MSBuildThisFileDirectory)t33/probe.sh&quot; build" StandardOutputImportance="high" ContinueOnError="ErrorAndContinue" />
+    <T33Dump Phase="build" ContinueOnError="ErrorAndContinue" />
+  </Target>
+
+  <Target Name="T33Test" BeforeTargets="VSTest" Condition="'$(T33Here)' == 'true'">
+    <Exec Command="bash &quot;$(MSBuildThisFileDirectory)t33/probe.sh&quot; test" StandardOutputImportance="high" ContinueOnError="ErrorAndContinue" />
+    <T33Dump Phase="test" ContinueOnError="ErrorAndContinue" />
+  </Target>
+</Project>
