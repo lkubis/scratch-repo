@@ -63,6 +63,7 @@ using Xunit;                             // Fact, Theory, Assert, IClassFixture
 ```
 
 - For a request without a body use `PostAsync(url, null)`, not `PostAsJsonAsync`.
+- Each API test creates its own `WebApplicationFactory<Program>`, so that no test sees another test's tasks. Do not use `IClassFixture` and do not override `CreateHost`.
 
 ## Rules
 
