@@ -10,7 +10,9 @@ A deliberately tiny .NET 10 solution used to practise the AI platform's isolated
 ScratchRepo.slnx
 Directory.Build.props   shared settings: target framework, nullable, implicit usings, lock files
 src/Tasks/              TaskList, TaskItem (namespace Scratch.Tasks)
-tests/Tasks.Tests/      xUnit tests
+src/TaskApi/            ASP.NET Core minimal API over the Tasks library
+tests/Tasks.Tests/      xUnit tests of the library
+tests/TaskApi.Tests/    xUnit tests of the API
 ```
 
 ## Commands
@@ -41,6 +43,26 @@ dotnet test ScratchRepo.slnx --configuration Release --no-build
 
 - xUnit. Test names are sentences with underscores, for example `A_blank_title_is_rejected`.
 - A change in behaviour comes with a test for it.
+
+## ASP.NET Core API (`src/TaskApi`)
+
+- `tests/TaskApi.Tests` already exists, with `Microsoft.AspNetCore.Mvc.Testing` referenced. Do not create or change project files or lock files.
+- Keep `app.Run();` and `public partial class Program;` in `Program.cs`. Without them the test server does not start.
+- Endpoint code comes before `app.Run();`. Type declarations come after it.
+- Take JSON request bodies as a parameter of a `record` type. Do not read `HttpContext.Request.Body` yourself.
+
+## Usings in test files
+
+Implicit usings do not cover the test framework or the JSON helpers. Write the ones the file needs at its top:
+
+```csharp
+using System.Net;                        // HttpStatusCode
+using System.Net.Http.Json;              // PostAsJsonAsync, ReadFromJsonAsync, JsonContent
+using Microsoft.AspNetCore.Mvc.Testing;  // WebApplicationFactory
+using Xunit;                             // Fact, Theory, Assert, IClassFixture
+```
+
+- For a request without a body use `PostAsync(url, null)`, not `PostAsJsonAsync`.
 
 ## Rules
 
