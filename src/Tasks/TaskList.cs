@@ -5,8 +5,10 @@ public sealed class TaskList
 {
     private readonly List<TaskItem> _items = [];
 
+    /// <summary>Gets the tasks in the list.</summary>
     public IReadOnlyList<TaskItem> Items => _items;
 
+    /// <summary>Adds a new task with the given title.</summary>
     public TaskItem Add(string title)
     {
         if (string.IsNullOrWhiteSpace(title))
@@ -19,6 +21,7 @@ public sealed class TaskList
         return item;
     }
 
+    /// <summary>Marks the task with the given id as done.</summary>
     public bool Complete(int id)
     {
         var index = _items.FindIndex(x => x.Id == id);
